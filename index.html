@@ -304,8 +304,6 @@ body{
   /* 温和的五声音阶（A 宫）—— 安静、不抢文字 */
   var SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
   var BASS  = [130.81, 146.83, 164.81, 196.00];
-  /* 17 行的旋律线：先上行铺陈，中段起伏，结尾回落收束 —— 与每行字一一对应 */
-  var MELODY = [0,2,4,3, 5,4,2,3, 4,6,5,3, 2,4,5, 7,4];
 
   function tone(freq, when, dur, vol){
     if(!AC) return;
@@ -333,14 +331,15 @@ body{
     osc2.start(when); osc2.stop(when + dur + 0.05);
   }
 
-  /* 每浮现一行字，落一个音 —— 字与乐天然同步 */
-  function noteForLine(k){
+  /* 音乐独立循环播放，不与逐行字联动 —— 只做背景氛围 */
+  function loopMusic(){
     if(!AC || muted) return;
-    var now = AC.currentTime + 0.03;
-    var idx = MELODY[k % MELODY.length];
-    tone(SCALE[idx], now, 1.9, 0.32);
-    /* 每四行垫一个低音，撑住氛围；尾行不用 */
-    if(k > 0 && k % 4 === 0) tone(BASS[(k / 4) % BASS.length], now, 2.6, 0.15);
+    var now = AC.currentTime + 0.05;
+    var i = Math.floor(Math.random() * SCALE.length);
+    tone(SCALE[i], now, 2.8, 0.34);
+    if(Math.random() < 0.5) tone(SCALE[(i + 2) % SCALE.length], now + 0.72, 2.4, 0.22);
+    if(Math.random() < 0.35) tone(SCALE[i] * 2, now + 0.36, 1.8, 0.10);
+    if(Math.random() < 0.55) tone(BASS[Math.floor(Math.random()*BASS.length)], now, 3.8, 0.16);
   }
 
   function startMusic(){
@@ -358,6 +357,8 @@ body{
     master.connect(AC.destination);
     /* 1.2 秒渐入：字还没弹完，乐已经在了 */
     master.gain.exponentialRampToValueAtTime(0.16, AC.currentTime + 1.2);
+    loopMusic();
+    timer = setInterval(loopMusic, 1900);
   }
 
   var muteBtn = document.getElementById('mute');
@@ -400,7 +401,6 @@ body{
       }
       var el = order[k];
       el.classList.add('on');
-      noteForLine(k);   /* ★ 字落即乐起，一一对应 */
       /* 让刚出现的那行保持可见（诗较长时自动下滚） */
       try{
         var top = paper.scrollTop;
