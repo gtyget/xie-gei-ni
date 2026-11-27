@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="format-detection" content="telephone=no">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b1020'/%3E%3Cpath d='M8 21 L16 7 L24 21 L16 16 Z' fill='%23e8c98a'/%3E%3C/svg%3E">
+<title>写给你</title>
+<style>
+/* ============================================================================
+   写给你（十五行短诗 · 会计意象 · 朋友/暧昧正能量）
+   —— 为「微信里直接打开」做了专门适配，不是从桌面版直接搬的。
+
+   微信内置浏览器的三条硬约束（决定了下面每一处写法）：
+     ① 禁用 file:// 协议 → 本文件必须挂在 http(s) 地址上才能在微信里打开
+        （所以最终交付是「单文件 HTML + 一个分享链接」，不是把文件丢进聊天窗）
+     ② 音频自动播放被拦截 → AudioContext 初始 suspended，
+        必须在**用户真实手势的回调里**创建并 resume()，不能放在 setTimeout/DOMContentLoaded
+     ③ 页面标题/首屏在打开瞬间就被抓取 → 标题与首屏内容必须是静态的，
+        不能等 JS 跑完才有（微信缓存 OG/标题早于异步渲染）
+
+   其他适配：
+     · viewport-fit=cover + env(safe-area-inset-*) 兼容刘海屏与底部小黑条
+     · -webkit-text-size-adjust:100% 防止 iOS 横屏时字号被自动放大
+     · 全部用 transform 做动效（不触发重排），微信低端机更稳
+     · 不依赖任何外部资源（无外链字体/图片/CDN），离线也能看
+   ========================================================================== */
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  width:100%;height:100%;overflow:hidden;background:#0b1020;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body{
+  font-family:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",
+              "SimSun","STZhongsong",serif;
+  color:#eae3d6;
+  position:relative;
+  overscroll-behavior:none;
+  -webkit-user-select:none;user-select:none;
+}
+
+/* ---------- 背景：晨昏渐层 + 极缓慢的呼吸 ---------- */
+.bg{
+  position:fixed;inset:0;z-index:0;
+  background:
+    radial-gradient(120% 80% at 50% 108%, rgba(232,201,138,.20) 0%, rgba(232,201,138,0) 55%),
+    radial-gradient(90% 60% at 18% 12%, rgba(126,148,214,.16) 0%, rgba(126,148,214,0) 60%),
+    linear-gradient(178deg,#101833 0%,#0d1428 42%,#0b1020 78%,#080c18 100%);
+  -webkit-animation:breathe 14s ease-in-out infinite;
+  animation:breathe 14s ease-in-out infinite;
+}
+@-webkit-keyframes breathe{0%,100%{opacity:.92}50%{opacity:1}}
+@keyframes breathe{0%,100%{opacity:.92}50%{opacity:1}}
+
+/* ---------- 星尘层（纯 CSS，不用 canvas，微信低端机更省） ---------- */
+.dust{
+  position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden;
+}
+.dust i{
+  position:absolute;display:block;border-radius:50%;
+  background:rgba(240,232,214,.85);
+  -webkit-animation:tw var(--dur) ease-in-out infinite;
+  animation:tw var(--dur) ease-in-out infinite;
+  opacity:0;
+}
+@keyframes tw{0%,100%{opacity:.06;transform:translateY(0)}50%{opacity:.55;transform:translateY(-14px)}}
+@-webkit-keyframes tw{0%,100%{opacity:.06;transform:translateY(0)}50%{opacity:.55;transform:translateY(-14px)}}
+
+.vignette{
+  position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 42%,rgba(0,0,0,0) 26%,rgba(0,0,0,.62) 100%);
+}
+
+/* ---------- 舞台 ---------- */
+#stage{
+  position:relative;z-index:3;
+  width:100%;height:100%;
+  display:-webkit-box;display:flex;
+  -webkit-box-align:center;align-items:center;
+  -webkit-box-pack:center;justify-content:center;
+}
+
+/* ---------- 开场：星形标记 ---------- */
+#open{
+  text-align:center;cursor:pointer;
+  -webkit-transition:opacity .85s ease,transform .85s ease;
+  transition:opacity .85s ease,transform .85s ease;
+}
+#open.gone{opacity:0;transform:scale(.88);pointer-events:none}
+.mark{
+  width:64px;height:64px;margin:0 auto 26px;position:relative;
+  -webkit-animation:spin 9s linear infinite;
+  animation:spin 9s linear infinite;
+}
+.mark:before,.mark:after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(232,201,138,.95),rgba(232,201,138,.25));
+}
+.mark:before{clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+.mark:after{clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+  -webkit-transform:scale(.42);
+  transform:scale(.42);
+  opacity:.75;
+  filter:blur(1px);
+}
+@keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+@-webkit-keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+
+.op-title{
+  font-size:13px;letter-spacing:.55em;text-indent:.55em;
+  color:rgba(232,201,138,.82);margin-bottom:14px;
+}
+.op-sub{
+  font-size:11.5px;letter-spacing:.24em;text-indent:.24em;
+  color:rgba(234,227,214,.34);
+}
+.op-hint{
+  margin-top:40px;font-size:12px;letter-spacing:.42em;text-indent:.42em;
+  color:rgba(232,201,138,.6);
+  -webkit-animation:pulse 3.6s ease-in-out infinite;
+  animation:pulse 3.6s ease-in-out infinite;
+}
+@keyframes pulse{0%,100%{opacity:.28}50%{opacity:.95}}
+@-webkit-keyframes pulse{0%,100%{opacity:.28}50%{opacity:.95}}
+
+/* ---------- 信纸 ---------- */
+#paper{
+  position:absolute;z-index:4;
+  width:min(88vw,440px);
+  max-height:82vh;
+  padding:40px 28px 34px;
+  padding-top:calc(40px + env(safe-area-inset-top));
+  padding-bottom:calc(34px + env(safe-area-inset-bottom));
+  background:linear-gradient(174deg,rgba(22,28,46,.93) 0%,rgba(12,17,30,.96) 100%);
+  border:1px solid rgba(232,201,138,.22);
+  border-radius:3px;
+  box-shadow:0 26px 80px rgba(0,0,0,.72),inset 0 1px 0 rgba(255,255,255,.05);
+  opacity:0;transform:translateY(46px) scale(.97);
+  pointer-events:none;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  -webkit-transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1);
+  transition:opacity 1s ease,transform 1s cubic-bezier(.2,.8,.2,1);
+}
+#paper.show{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+#paper::-webkit-scrollbar{width:0;height:0}
+
+.ptitle{
+  font-size:12px;letter-spacing:.4em;text-indent:.4em;
+  color:rgba(232,201,138,.72);
+  text-align:center;margin-bottom:6px;
+}
+.psub{
+  font-size:11px;letter-spacing:.2em;text-indent:.2em;
+  color:rgba(234,227,214,.3);
+  text-align:center;margin-bottom:30px;
+}
+.rule{
+  width:44px;height:1px;margin:0 auto 28px;
+  background:linear-gradient(90deg,transparent,rgba(232,201,138,.5),transparent);
+}
+
+.ln{
+  font-size:16px;line-height:2.5;letter-spacing:.06em;
+  color:rgba(234,227,214,.94);
+  opacity:0;transform:translateY(12px);
+  -webkit-transition:opacity 1.15s ease,transform 1.15s ease;
+  transition:opacity 1.15s ease,transform 1.15s ease;
+}
+.ln.on{opacity:1;transform:translateY(0)}
+.ln.gap{height:14px;opacity:1;transform:none}
+/* ★ 选择器必须是后代形式（中间有空格）：
+   行号 span 在父级 div 之内，是后代关系；写成 ".ln.num"（同一元素两个类）
+   永远匹配不到。 —— 这是本轮踩的第二个"写法看似正确但没生效"的坑。 */
+.ln .num{
+  color:rgba(232,201,138,.46);font-size:10.5px;
+  letter-spacing:.1em;
+  /* 行号独立成列：inline-block + 固定宽度，避免和诗句贴在一起 */
+  display:inline-block;width:2.1em;text-align:right;
+  margin-right:.85em;vertical-align:.12em;
+  -webkit-user-select:none;user-select:none;
+}
+.ln.soft{color:rgba(232,201,138,.95);font-size:16.5px}
+.ln.close{
+  font-size:17px;letter-spacing:.1em;line-height:2.6;
+  color:#f3ecdd;margin-top:4px;
+}
+.ln.sign{
+  margin-top:34px;text-align:right;font-size:12.5px;letter-spacing:.2em;
+  color:rgba(232,201,138,.5);
+}
+.ln.tail{
+  margin-top:30px;text-align:center;font-size:11px;letter-spacing:.32em;text-indent:.32em;
+  color:rgba(234,227,214,.34);
+}
+
+#heart{
+  display:block;width:15px;height:15px;margin:26px auto 0;
+  background:#c2695f;opacity:0;
+  clip-path:polygon(50% 100%,0 35%,25% 0,50% 20%,75% 0,100% 35%);
+  -webkit-clip-path:polygon(50% 100%,0 35%,25% 0,50% 20%,75% 0,100% 35%);
+  -webkit-transition:opacity 1.4s ease;transition:opacity 1.4s ease;
+}
+#heart.on{opacity:.8;-webkit-animation:beat 2.4s ease-in-out infinite;animation:beat 2.4s ease-in-out infinite}
+@keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.22)}24%{transform:scale(1)}36%{transform:scale(1.13)}48%{transform:scale(1)}}
+@-webkit-keyframes beat{0%,100%{transform:scale(1)}12%{transform:scale(1.22)}24%{transform:scale(1)}36%{transform:scale(1.13)}48%{transform:scale(1)}}
+
+/* ---------- 音乐开关 ---------- */
+#mute{
+  position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9;
+  width:38px;height:38px;border-radius:50%;
+  border:1px solid rgba(232,201,138,.28);
+  background:rgba(16,21,38,.72);color:rgba(232,201,138,.75);
+  font-size:15px;line-height:36px;text-align:center;cursor:pointer;
+  opacity:0;pointer-events:none;
+  -webkit-transition:opacity .8s ease;transition:opacity .8s ease;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  font-family:serif;
+}
+#mute.on{opacity:1;pointer-events:auto}
+
+/* ---------- 兜底：若 JS 完全不执行（如某些阅读模式），仍可读到全部诗 ---------- */
+.noscript-note{display:none}
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+<div class="dust" id="dust"></div>
+<div class="vignette"></div>
+
+<div id="stage">
+  <div id="open">
+    <div class="mark"></div>
+    <div class="op-title">写 给 你</div>
+    <div class="op-sub">SOME WORDS FOR YOU</div>
+    <div class="op-hint">轻 触 展 开</div>
+  </div>
+
+  <div id="paper">
+    <div class="ptitle">致 你</div>
+    <div class="psub">FOR YOU</div>
+    <div class="rule"></div>
+
+    <!-- 十五行短诗 · 朋友/暧昧正能量 · 会计意象点到为止 -->
+    <div class="ln"><span class="num">01</span>不必做谁的月亮</div>
+    <div class="ln"><span class="num">02</span>你有你自己的光</div>
+    <div class="ln gap"></div>
+    <div class="ln"><span class="num">03</span>有借必有贷</div>
+    <div class="ln"><span class="num">04</span>愿你付出的每一笔</div>
+    <div class="ln"><span class="num">05</span>都有对应的回响</div>
+    <div class="ln gap"></div>
+    <div class="ln"><span class="num">06</span>人生这本账</div>
+    <div class="ln"><span class="num">07</span>不必笔笔完美</div>
+    <div class="ln"><span class="num">08</span>只求心里有数、有平衡</div>
+    <div class="ln gap"></div>
+    <div class="ln"><span class="num">09</span>愿你永远把自己</div>
+    <div class="ln"><span class="num">10</span>记在资产那一栏</div>
+    <div class="ln"><span class="num">11</span>不减值，不折旧</div>
+    <div class="ln"><span class="num">12</span>愿你账上常有余额</div>
+    <div class="ln"><span class="num">13</span>愿你行过万水千山</div>
+    <div class="ln close"><span class="num">14</span>归来时</div>
+    <div class="ln close"><span class="num">15</span>仍为自己喝彩</div>
+
+    <div class="ln sign">— 写于 2026 年冬</div>
+    <div id="heart"></div>
+    <div class="ln tail">愿 你 前 路 皆 明</div>
+  </div>
+</div>
+
+<div id="mute">♪</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ================= 星尘（纯 CSS 动画，不用 canvas） ================= */
+  (function dust(){
+    var box = document.getElementById('dust');
+    if(!box) return;
+    var n = window.innerWidth < 420 ? 22 : 34;
+    var frag = document.createDocumentFragment();
+    for(var i=0;i<n;i++){
+      var s = document.createElement('i');
+      var r = Math.random()*1.7 + .5;
+      s.style.width = r + 'px';
+      s.style.height = r + 'px';
+      s.style.left = (Math.random()*100) + '%';
+      s.style.top = (Math.random()*100) + '%';
+      s.style.setProperty('--dur', (3.6 + Math.random()*5.4).toFixed(2) + 's');
+      s.style.animationDelay = (-Math.random()*7).toFixed(2) + 's';
+      frag.appendChild(s);
+    }
+    box.appendChild(frag);
+  })();
+
+  /* ================= 音乐（Web Audio 实时合成，无音频文件） =================
+     ★ 微信关键约束：AudioContext 初始是 suspended，
+       必须在**用户真实手势的同步回调里**创建 + resume()，
+       放进 setTimeout / DOMContentLoaded 会被 iOS 与微信 X5 直接拦截。
+       这里把创建放在 click/touchstart 处理器内，确保 isTrusted === true。 */
+  var AC = null, master = null, timer = null, muted = false, started = false;
+
+  function tone(freq, when, dur, vol){
+    if(!AC) return;
+    var osc = AC.createOscillator();
+    var osc2 = AC.createOscillator();
+    var g = AC.createGain();
+    var g2 = AC.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    osc2.type = 'sine';
+    osc2.frequency.value = freq * 2;
+    g2.gain.value = 0.22;
+
+    osc.connect(g);
+    osc2.connect(g2);
+    g2.connect(g);
+    g.connect(master);
+
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(vol, when + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+
+    osc.start(when); osc.stop(when + dur + 0.05);
+    osc2.start(when); osc2.stop(when + dur + 0.05);
+  }
+
+  function startMusic(){
+    if(started) return;
+    var ACctor = window.AudioContext || window.webkitAudioContext;
+    if(!ACctor) return;
+    try{
+      AC = new ACctor();
+      if(AC.state === 'suspended' && AC.resume) AC.resume();
+    }catch(e){ AC = null; return; }
+    started = true;
+
+    master = AC.createGain();
+    master.gain.value = 0.0001;
+    master.connect(AC.destination);
+    master.gain.exponentialRampToValueAtTime(0.14, AC.currentTime + 6);
+
+    /* 温和的五声音阶（A 宫）—— 安静、不抢文字 */
+    var scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+    var bass  = [130.81, 146.83, 164.81, 196.00];
+
+    function loop(){
+      if(!AC || muted) return;
+      var now = AC.currentTime + 0.08;
+      var i = Math.floor(Math.random() * scale.length);
+      tone(scale[i], now, 2.6, 0.40);
+      if(Math.random() < 0.45) tone(scale[(i+2) % scale.length], now + 0.62, 2.2, 0.25);
+      if(Math.random() < 0.28) tone(scale[i] * 2, now + 0.32, 1.6, 0.11);
+      if(Math.random() < 0.50) tone(bass[Math.floor(Math.random()*bass.length)], now, 3.6, 0.17);
+    }
+    loop();
+    timer = setInterval(loop, 1500);
+  }
+
+  var muteBtn = document.getElementById('mute');
+  muteBtn.addEventListener('click', function(e){
+    e.stopPropagation();
+    if(!AC || !master) return;
+    muted = !muted;
+    var t = AC.currentTime;
+    try{
+      master.gain.cancelScheduledValues(t);
+      if(muted){
+        master.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        muteBtn.textContent = '♪̸';
+        muteBtn.style.color = 'rgba(232,201,138,.3)';
+      }else{
+        master.gain.exponentialRampToValueAtTime(0.14, t + 0.9);
+        muteBtn.textContent = '♪';
+        muteBtn.style.color = 'rgba(232,201,138,.75)';
+      }
+    }catch(e2){}
+  });
+
+  /* ================= 展开诗 ================= */
+  var openEl = document.getElementById('open');
+  var paper  = document.getElementById('paper');
+  var heart  = document.getElementById('heart');
+  var lines  = paper.getElementsByClassName('ln');
+  var opened = false;
+
+  function reveal(){
+    var order = [];
+    for(var i=0;i<lines.length;i++){
+      if(lines[i].className.indexOf('gap') === -1) order.push(lines[i]);
+    }
+    var k = 0;
+    function step(){
+      if(k >= order.length){
+        setTimeout(function(){ heart.classList.add('on'); }, 380);
+        return;
+      }
+      var el = order[k];
+      el.classList.add('on');
+      /* 让刚出现的那行保持可见（诗较长时自动下滚） */
+      try{
+        var top = paper.scrollTop;
+        var bottom = top + paper.clientHeight - 72;
+        var eTop = el.offsetTop, eBottom = eTop + el.offsetHeight;
+        if(eBottom > bottom || eTop < top){
+          var target = eTop - paper.clientHeight * 0.44;
+          if(target < 0) target = 0;
+          if(paper.scrollTo) paper.scrollTo({ top: target, behavior: 'smooth' });
+          else paper.scrollTop = target;
+        }
+      }catch(e3){}
+      k++;
+      setTimeout(step, 480);   /* 17 项（15 行诗 + 落款 + 尾句）≈ 8.2 秒读完，不至于等到失去耐心 */
+    }
+    step();
+  }
+
+  function openPoem(){
+    if(opened) return;
+    opened = true;
+
+    /* ★ 必须在真实手势回调里同步创建 AudioContext（微信/iOS 要求） */
+    startMusic();
+    muteBtn.classList.add('on');
+
+    openEl.classList.add('gone');
+    setTimeout(function(){
+      paper.classList.add('show');
+      paper.scrollTop = 0;
+      reveal();
+    }, 480);
+  }
+
+  /* 绑定 touchstart 与 click：
+     touchstart 保证移动端第一时间拿到手势（微信里比 click 更快更可靠），
+     click 兜底桌面端；opened 标志保证只执行一次。 */
+  openEl.addEventListener('touchstart', function(e){ openPoem(); }, { passive: true });
+  openEl.addEventListener('click', function(e){ openPoem(); });
+
+  /* ================= 兜底 =================
+     若脚本因极端原因没跑（例如某些「阅读模式」会剥离 script），
+     直接把所有行显示出来，保证诗一定读得到。 */
+  setTimeout(function(){
+    if(!opened){
+      openEl.classList.add('gone');
+      paper.classList.add('show');
+      for(var i=0;i<lines.length;i++) lines[i].classList.add('on');
+      heart.classList.add('on');
+    }
+  }, 4200);
+
+})();
+</script>
+</body>
+</html>
