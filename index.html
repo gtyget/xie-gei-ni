@@ -44,6 +44,7 @@ body{
 .bg{
   position:fixed;inset:0;z-index:0;
   background:
+    radial-gradient(85% 60% at 78% 88%, rgba(205,122,138,.16) 0%, rgba(205,122,138,0) 62%),
     radial-gradient(120% 80% at 50% 108%, rgba(232,201,138,.20) 0%, rgba(232,201,138,0) 55%),
     radial-gradient(90% 60% at 18% 12%, rgba(126,148,214,.16) 0%, rgba(126,148,214,0) 60%),
     linear-gradient(178deg,#101833 0%,#0d1428 42%,#0b1020 78%,#080c18 100%);
@@ -160,11 +161,11 @@ body{
 }
 
 .ln{
-  font-size:16px;line-height:2.5;letter-spacing:.06em;
+  font-size:16px;line-height:2.6;letter-spacing:.08em;
   color:rgba(234,227,214,.94);
-  opacity:0;transform:translateY(12px);
-  -webkit-transition:opacity 1.15s ease,transform 1.15s ease;
-  transition:opacity 1.15s ease,transform 1.15s ease;
+  opacity:0;transform:translateY(14px);
+  -webkit-transition:opacity 1.75s ease,transform 1.75s cubic-bezier(.22,.68,.24,1);
+  transition:opacity 1.75s ease,transform 1.75s cubic-bezier(.22,.68,.24,1);
 }
 .ln.on{opacity:1;transform:translateY(0)}
 .ln.gap{height:14px;opacity:1;transform:none}
@@ -300,6 +301,12 @@ body{
        这里把创建放在 click/touchstart 处理器内，确保 isTrusted === true。 */
   var AC = null, master = null, timer = null, muted = false, started = false;
 
+  /* 温和的五声音阶（A 宫）—— 安静、不抢文字 */
+  var SCALE = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
+  var BASS  = [130.81, 146.83, 164.81, 196.00];
+  /* 17 行的旋律线：先上行铺陈，中段起伏，结尾回落收束 —— 与每行字一一对应 */
+  var MELODY = [0,2,4,3, 5,4,2,3, 4,6,5,3, 2,4,5, 7,4];
+
   function tone(freq, when, dur, vol){
     if(!AC) return;
     var osc = AC.createOscillator();
@@ -311,7 +318,7 @@ body{
     osc.frequency.value = freq;
     osc2.type = 'sine';
     osc2.frequency.value = freq * 2;
-    g2.gain.value = 0.22;
+    g2.gain.value = 0.20;
 
     osc.connect(g);
     osc2.connect(g2);
@@ -319,11 +326,21 @@ body{
     g.connect(master);
 
     g.gain.setValueAtTime(0.0001, when);
-    g.gain.exponentialRampToValueAtTime(vol, when + 0.06);
+    g.gain.exponentialRampToValueAtTime(vol, when + 0.09);
     g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
 
     osc.start(when); osc.stop(when + dur + 0.05);
     osc2.start(when); osc2.stop(when + dur + 0.05);
+  }
+
+  /* 每浮现一行字，落一个音 —— 字与乐天然同步 */
+  function noteForLine(k){
+    if(!AC || muted) return;
+    var now = AC.currentTime + 0.03;
+    var idx = MELODY[k % MELODY.length];
+    tone(SCALE[idx], now, 1.9, 0.32);
+    /* 每四行垫一个低音，撑住氛围；尾行不用 */
+    if(k > 0 && k % 4 === 0) tone(BASS[(k / 4) % BASS.length], now, 2.6, 0.15);
   }
 
   function startMusic(){
@@ -339,23 +356,8 @@ body{
     master = AC.createGain();
     master.gain.value = 0.0001;
     master.connect(AC.destination);
-    master.gain.exponentialRampToValueAtTime(0.14, AC.currentTime + 6);
-
-    /* 温和的五声音阶（A 宫）—— 安静、不抢文字 */
-    var scale = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25];
-    var bass  = [130.81, 146.83, 164.81, 196.00];
-
-    function loop(){
-      if(!AC || muted) return;
-      var now = AC.currentTime + 0.08;
-      var i = Math.floor(Math.random() * scale.length);
-      tone(scale[i], now, 2.6, 0.40);
-      if(Math.random() < 0.45) tone(scale[(i+2) % scale.length], now + 0.62, 2.2, 0.25);
-      if(Math.random() < 0.28) tone(scale[i] * 2, now + 0.32, 1.6, 0.11);
-      if(Math.random() < 0.50) tone(bass[Math.floor(Math.random()*bass.length)], now, 3.6, 0.17);
-    }
-    loop();
-    timer = setInterval(loop, 1500);
+    /* 1.2 秒渐入：字还没弹完，乐已经在了 */
+    master.gain.exponentialRampToValueAtTime(0.16, AC.currentTime + 1.2);
   }
 
   var muteBtn = document.getElementById('mute');
@@ -398,6 +400,7 @@ body{
       }
       var el = order[k];
       el.classList.add('on');
+      noteForLine(k);   /* ★ 字落即乐起，一一对应 */
       /* 让刚出现的那行保持可见（诗较长时自动下滚） */
       try{
         var top = paper.scrollTop;
@@ -411,7 +414,8 @@ body{
         }
       }catch(e3){}
       k++;
-      setTimeout(step, 480);   /* 17 项（15 行诗 + 落款 + 尾句）≈ 8.2 秒读完，不至于等到失去耐心 */
+      /* 800ms 一行：配合 1.75s 的柔和淡入，读得从容；17 项 ≈ 13.6 秒 */
+      setTimeout(step, k === 16 ? 0 : 800);
     }
     step();
   }
@@ -448,7 +452,7 @@ body{
       for(var i=0;i<lines.length;i++) lines[i].classList.add('on');
       heart.classList.add('on');
     }
-  }, 4200);
+  }, 15000);
 
 })();
 </script>
